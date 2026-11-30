@@ -3649,7 +3649,7 @@ h1{font-size:22px;margin:4px 0}.sub{color:#9aa;font-size:13px}
 footer{margin-top:20px;font-size:12px;color:#8a93a6;line-height:1.7}
 .vt button.on{background:#3b4a7a;border-color:#6a7fd0}#big{position:relative}.drbar{margin:4px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.drbar button{background:#1c2030;color:#ddd;border:1px solid #445;padding:5px 10px;border-radius:6px}.drbar button.on{background:#c6ff00;color:#000;font-weight:bold}#dstat{color:#9aa}#dstat.drawing{color:#000;background:#c6ff00;padding:3px 8px;border-radius:4px;font-weight:bold}#lgd{position:absolute;left:6px;top:4px;z-index:3;font-size:12px;line-height:1.5;background:#0f1117cc;padding:2px 6px;border-radius:4px;pointer-events:none}#tv{flex:1;height:calc(100vh - 110px);min-height:560px;display:none}.mbar{flex-wrap:wrap}
 @media(max-width:700px){body{padding:8px}.mbody{flex-direction:column}#big,#tv{flex:none;width:100%;height:60vh;min-height:0}.side{width:100%}#mt{font-size:13px!important;display:block;width:100%;margin:4px 0!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="decade.css"></head><body>
 <h1>葛蘭碧①②｜收盤觀察名單</h1>
 <nav aria-label="研究工具"><a style="color:#8ab4ff" href="daily/index.html">每日收盤訊號 →</a>　<a style="color:#8ab4ff" href="strategy.html">策略與回測證據 →</a></nav>
 <p class="sub"><b>歷史快照｜2026-11-27（台北）</b>。這不是即時行情。圖表、均線與收盤乖離使用未還原價；原始篩選依還原價，不能直接用圖上的穿越認定訊號成立。紅漲綠跌。</p>
@@ -3738,4 +3738,4 @@ document.getElementById('vk').onclick=()=>setVM('k');document.getElementById('vt
 document.addEventListener('keydown',e=>{if(document.getElementById('modal').style.display!='block')return;if(e.key=='Escape')closeM();if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
 </script><script src="cards.js"></script><script>
 const h=location.hash.slice(1);if(TABS.find(t=>t[0]==h))tab=h;tabs();grid();
-</script></body></html>
+</script><script src="decade.js"></script><script>DecadeChart.init();</script></body></html>

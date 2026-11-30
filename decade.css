@@ -1,0 +1,12 @@
+#decade-panel[hidden], #decade-panel [hidden], .decade-active label:has(#showT) { display:none }
+#decade-panel { flex:1; min-width:0; color:#d9e2ef; padding-top:.4rem; }
+.decade-tools { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.decade-tools span { font-size:.82rem; color:#aebbd0; margin-right:.15rem; }
+.decade-tools span:not(:first-child) { margin-left:.5rem; }
+#decade-panel button { background:#1c2030; color:#e3e8ef; border:1px solid #475165; padding:.35rem .65rem; border-radius:6px; cursor:pointer; }
+#decade-panel button[aria-pressed="true"] { background:#3b4a7a; border-color:#829ae4; }
+#decade-status, #decade-legend { margin:.45rem 0; font-size:.88rem; font-variant-numeric:tabular-nums; }
+#decade-plot { width:100%; height:clamp(320px,65vh,850px); position:relative; }
+#decade-plot:empty { display:none; }
+#decade-panel small { display:block; color:#aebbd0; margin:.45rem 0; }
+@media(max-width:700px){ #decade-panel { flex:none; } #decade-plot { height:52vh; min-height:240px; } }
