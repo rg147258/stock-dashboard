@@ -1,0 +1,60 @@
+name: 台股盤後觀察名單
+on:
+  schedule:
+    - cron: '30 10 * * 1-5' # 臺北 18:30
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: daily-signals-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      DATA_BRANCH: daily-signals-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝行情連線套件
+        run: python3 -m pip install requests==2.34.2
+      - name: 驗證規則與重跑處理
+        run: |
+          python3 -m unittest discover -s daily -v
+          node daily/test-page.cjs
+      - name: 讀取獨立報告分支（首次執行建立空白分支）
+        shell: bash
+        run: |
+          set -eu
+          state="$RUNNER_TEMP/daily-state"
+          if git ls-remote --exit-code --heads origin "refs/heads/$DATA_BRANCH"; then
+            git fetch --depth=1 origin "refs/heads/$DATA_BRANCH"
+            git worktree add --detach "$state" FETCH_HEAD
+          else
+            rc=$?; [ "$rc" -eq 2 ] || exit "$rc"
+            git worktree add --orphan -b "$DATA_BRANCH" "$state"
+          fi
+      - name: 取得日線並判讀
+        id: scan
+        continue-on-error: true
+        run: python3 daily/signals.py --out "$RUNNER_TEMP/daily-state/reports" --cache "$RUNNER_TEMP/daily-state/reports/market-cache"
+      - name: 僅保存報告異動，不修改網站分支
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/daily-state"
+          [ -d reports ] || exit 0
+          git add -- reports/
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '更新盤後觀察名單報告'
+          git push origin "HEAD:refs/heads/$DATA_BRANCH"
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote --heads origin "refs/heads/$DATA_BRANCH" | cut -f1)" ]
+      - name: 資料中斷須檢查，不視為無訊號
+        if: steps.scan.outcome == 'failure'
+        run: exit 1
