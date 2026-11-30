@@ -1,0 +1,22 @@
+# Taiwan stock daily history
+
+`data/<code>.json` contains ascending `[YYYY-MM-DD, open, high, low, close, volume]` rows. The date is the **FinMind source trade date** in Taiwan, price is in TWD (as reported, not dividend-adjusted), and volume is shares, not lots. No bars are copied from the dashboard or generated for holidays, suspensions, or before data begins.
+
+`manifest.json` identifies the requested inclusive window (`start` to `asOf`), latest actual observation (`latest`), and actual `first`, `last`, and `count` for every code. Source: [FinMind TaiwanStockPrice](https://api.finmindtrade.com/api/v4/data) (`dataset`, `data_id`, `start_date`, `end_date`). Price fields are `open`, `max`, `min`, `close`; volume is `Trading_Volume`. Prices and volume are kept as returned, without rounding or split adjustments by this tool.
+
+## Coverage and gaps
+
+- Current market, ISIN, and `marketListed` come from TWSE’s [listed securities](https://isin.twse.com.tw/isin/C_public.jsp?strMode=2) and [OTC securities](https://isin.twse.com.tw/isin/C_public.jsp?strMode=4) registers. The register date is **not** necessarily the first trade ever under a code. Some source series include earlier-market observations. Filter to `date >= marketListed` if only the current venue is wanted. We do not splice predecessors into holding-company histories.
+- `omitted` gives source dates whose OHLC was incomplete or internally impossible (e.g. open above the reported high). No price replacement or interpolation. A source-reported zero volume is retained only with complete valid prices.
+- `missingWithinCoverage` compares the symbol's first-to-last interval with the union of observed trading dates across the watchlist. This is a diagnostic, **not** an official exchange calendar or a claim about the cause of a gap. Dates outside that symbol’s observed interval are not counted.
+- As of the initial 2026-12-01 Taipei fetch, every symbol's last source date was 2026-11-30. Of 108 symbols, 19 began after 2016-12-01; 16 had observations before their current-market listing date. For example 3711 began on its current listing date (2018-04-30); 7788 had source bars from 2024-11-04 before its current-market listing on 2025-10-16. Some early bars may represent emerging-market trading; avoid assuming uniform market microstructure. Dates and sample sizes should be taken from the manifest rather than assuming ten full years for every symbol.
+
+## Refresh from repository root
+
+```sh
+python -m pip install requests
+python -B history/refresh.py
+python -B -m unittest discover -s history -v
+```
+
+The history is keyed by the stock codes in the dashboard’s `const E` watchlist. Each run requests a 14-calendar-day overlap before each last observation and replaces that tail, pruning rows older than ten calendar years from today in Taipei. The latest date is whatever the source returns on or before today; run after the market closes for end-of-day updates. Use `python -B history/refresh.py --full` to include older corrections. All downloads and the register check must succeed before publishing; files are individually replaced using temporary files, with the manifest written last. Do not run concurrent local writers. Tests are offline and cross-check row validity, daily order, membership, metadata, and recorded gaps against every stored file.
