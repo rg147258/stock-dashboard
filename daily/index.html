@@ -7,10 +7,11 @@
 <section aria-live="polite"><strong id="status">正在讀取交易日報告…</strong><p id="fresh"></p><p id="counts"></p><a id="raw" hidden>查看本份報告原始資料</a></section>
 <h2>進入觀察名單｜訊號不等於買點</h2><p>收盤確認後才有訊號，不能假設已按當日收盤價買到。次日開盤、等拉回或等放量突破，是三種不同的成交假設；未成交不列為獲利。已有持倉時再觸發，不算另一筆新交易。</p><p><a href="../strategy.html">比較進出場、停損與產業集中風險 →</a></p><p id="message">尚未取得可判讀資料。</p><ul id="hits"></ul>
 <details><summary>未涵蓋的股票與原因</summary><ul id="missing"></ul></details>
+<details open><summary>全名單｜當日收盤價（新臺幣）</summary><ul id="prices"></ul></details>
 <details open><summary>訊號如何判定？</summary><p>以交易所當日收盤價及個股歷史日線計算。M 為最近 240 個交易日的簡單平均收盤價，C 為收盤價，t 為本次交易日。兩個變體都要求「昨日收盤 ≤ 昨日 M、今日收盤 &gt; 今日 M、今日 M &gt; 昨日 M」。</p>
 <ul><li><b>① 轉升上穿：</b>昨日 M ≤ 前日 M；均線由持平或下降轉升。</li><li><b>② 續升上穿：</b>昨日 M &gt; 前日 M；均線連續兩天上升，收盤重新站上均線。</li></ul>
 <p>需連續 242 個官方市場交易日；缺價、零成交、近期除息、拆併股或異常跳價會排除。均線不還原現金股利；未通報事件仍可能影響結果。沒有採用原策略的斜率、量能、接近條件或評分。僅供研究，非投資建議。</p></details>
-<p><small>交易日與當日收盤：臺灣證券交易所、證券櫃檯買賣中心。歷史收盤與事件：Yahoo 財經。排程為平日臺北 18:30；資料可能延遲，休市不新增報告。</small></p></main>
+<p><small>交易日與當日收盤：臺灣證券交易所、證券櫃檯買賣中心。歷史收盤與事件：Yahoo 財經。平日臺北 14:17 首次排程，15:17、16:17、17:17 重試；排隊與行情可能延遲，休市不新增報告。</small></p></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id); const sample=new URLSearchParams(location.search).get('sample')==='1';
@@ -24,6 +25,10 @@ async function load(){try{
  $('status').textContent=`${sample?'實測存檔':'最新一份報告'} ｜ ${d.date} ｜ ${d.status}`;
  $('fresh').textContent=sample?'這是固定日期的實測報告，不會更新。':d.date===today?'報告日期為臺北今日。':`臺北今日為 ${today}；這不是今日報告。休市、尚未收盤、排程延遲或來源中斷皆可能造成日期落差。`;
  $('counts').textContent=`名單 ${keys.length} 檔，可判讀 ${ok.length} 檔，未涵蓋 ${missing.length} 檔。`;
+ for(const s of keys){const price=d.closes?.[s]??d.checked[s]?.close;
+   item('prices',`${s.split('.')[0]} ${d.universe[s]}｜${Number.isFinite(price)&&price>0?price+' 元':'當日收盤價未取得'}｜${s in d.missing?'無法判讀':d.checked[s].variant?'新觸發 '+d.checked[s].variant:'未觸發'}`);
+ }
+
  const hits=ok.filter(([,v])=>v.variant); $('message').textContent=!ok.length?'無法判讀，不能解讀為沒有訊號。':hits.length?`可判讀範圍內有 ${hits.length} 檔符合：`:missing.length?'可判讀範圍內未見符合者，未涵蓋股票無法判定。':'本交易日全名單均已判讀，沒有符合者。';
  for(const [s,v] of hits)item('hits',`${v.variant}　${s.split('.')[0]} ${d.universe[s]}｜昨收 ${v.previous} → 今收 ${v.close}；240 日均線（前日、昨日、今日）：${v.means.join('、')}`);
  for(const [s,why] of missing)item('missing',`${s.split('.')[0]} ${d.universe[s]}：${why}`);
