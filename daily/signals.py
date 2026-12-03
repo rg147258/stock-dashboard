@@ -117,7 +117,7 @@ def store(path, data):
     tmp=path.with_suffix('.tmp'); tmp.write_text(text,encoding='utf-8',newline='\n'); tmp.replace(path)
 
 
-def publish(out, day, names, rows, issues):
+def publish(out, day, names, rows, issues, closes=None):
     dest=out/'days'/(day+'.json'); old=read(dest)
     if old and (old['universe'] != names or old['version'] != 1):
         raise ValueError('同日名單或版本已變動，停止合併')
@@ -127,6 +127,9 @@ def publish(out, day, names, rows, issues):
     missing={k: issues.get(k,issues.get('整體',old.get('missing',{}).get(k,'尚未取得'))) for k in names if k not in checked}
     status='完整' if not missing else '部分涵蓋' if checked else '無法判讀'
     report=dict(version=1,date=day,status=status,universe=names,checked=checked,missing=missing)
+    prices={**old.get('closes',{}), **{k:float(v) for k,v in (closes or {}).items() if k in names}}
+    prices.update({k:v['close'] for k,v in checked.items() if 'close' in v})
+    report['closes']=prices
     store(dest,report)
     if read(out/'latest.json').get('date','') <= day: store(out/'latest.json',report)
     return status
@@ -252,7 +255,7 @@ def collect(day,out,cache=None):
         for symbol, row, problem in pool.map(check, sorted(names.keys()-old.get('checked',{}).keys())):
             if problem: issues[symbol]=problem
             else: rows[symbol]=row
-    status=publish(out,key,names,rows,issues)
+    status=publish(out,key,names,rows,issues,closes)
     report=read(dest)
     print(key,status,'可判讀',len(report['checked']),'／',len(names),'；符合',sum(bool(v['variant']) for v in report['checked'].values()))
     return 2 if failures or not report['checked'] or '資料來源連線、內容或欄位異常' in issues.values() else 0
@@ -263,7 +266,7 @@ def main():
     p.add_argument('--cache',type=Path,help='已結束月份的官方市場成交資訊快取')
     args=p.parse_args(); now=datetime.now(TZ); day=args.date or now.date()
     if day>now.date(): p.error('不可指定未來交易日')
-    if day==now.date() and (now.hour,now.minute)<(18,30): print('臺北時間未到 18:30，不產生當日報告'); return 0
+    if day==now.date() and (now.hour,now.minute)<(13,45): print('臺北時間未到 13:45，不產生當日報告'); return 0
     return collect(day,args.out,args.cache)
 
 if __name__=='__main__': sys.exit(main())

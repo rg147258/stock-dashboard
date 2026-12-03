@@ -35,6 +35,13 @@ class Input(unittest.TestCase):
         with self.assertRaises(ValueError): s.corporate({'events':{'dividends':{'1':{'date':1796000400}}}},[today])
 
 class Publication(unittest.TestCase):
+    def test_quote_without_signal_history(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as folder:
+            out=Path(folder); s.publish(out,'2026-12-03',{'x':'甲'},{},{'x':'歷史不足'},{'x':D('12.50')})
+            r=s.read(out/'latest.json'); self.assertEqual(r['closes'],{'x':12.5}); self.assertEqual(r['status'],'無法判讀')
+
     def test_retry_and_outage(self):
         import tempfile
         from pathlib import Path

@@ -1,8 +1,13 @@
 name: 台股盤後觀察名單
 on:
   schedule:
-    - cron: '30 10 * * 1-5' # 臺北 18:30
+    - cron: '17 6-9 * * 1-5' # 臺北 14:17、15:17、16:17、17:17
   workflow_dispatch:
+    inputs:
+      trade_date:
+        description: '選填：補跑交易日 YYYY-MM-DD'
+        required: false
+        type: string
 permissions: {}
 concurrency:
   group: daily-signals-publication
@@ -43,7 +48,13 @@ jobs:
       - name: 取得日線並判讀
         id: scan
         continue-on-error: true
-        run: python3 daily/signals.py --out "$RUNNER_TEMP/daily-state/reports" --cache "$RUNNER_TEMP/daily-state/reports/market-cache"
+        env:
+          TRADE_DATE: ${{ inputs.trade_date }}
+        run: |
+          args=()
+          if [[ -n "$TRADE_DATE" ]]; then args+=(--date "$TRADE_DATE"); fi
+          python3 daily/signals.py "${args[@]}" --out "$RUNNER_TEMP/daily-state/reports" --cache "$RUNNER_TEMP/daily-state/reports/market-cache"
+
       - name: 僅保存報告異動，不修改網站分支
         shell: bash
         run: |
