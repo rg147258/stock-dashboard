@@ -57,7 +57,7 @@
       panel.querySelectorAll('[data-years],[data-unit]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.unit===unit || +b.dataset.years===years)));
       if (!rows) return;
       clear(); const {bars,short}=series(rows,years,unit), first=bars[0], last=bars[bars.length-1];
-      status.textContent=`${code}｜實際 ${first.time} 至 ${last.end}｜${bars.length} 根${labels[unit]} K` + (short?`｜可用歷史不足 ${years} 年`:'');
+      status.textContent=`${code}｜實際 ${first.time} 至 ${last.end}｜${bars.length} 根${labels[unit]} K · ${ChartFeed.source.get(code)||""}` + (short?`｜可用歷史不足 ${years} 年`:'');
       chart=LightweightCharts.createChart(plot,{autoSize:true,localization:{locale:'zh-TW'},layout:{background:{color:'#111722'},textColor:'#d9e2ef'},
         grid:{vertLines:{color:'#202938'},horzLines:{color:'#202938'}},crosshair:{mode:0},rightPriceScale:{scaleMargins:{top:.08,bottom:.26}},
         timeScale:{minBarSpacing:.05,fixLeftEdge:true,fixRightEdge:true},handleScroll:true,handleScale:true});
@@ -83,9 +83,7 @@
         if (!pending) {
           const key=code;
           pending=(async()=>{
-            let res; try {res=await fetch(`history/data/${encodeURIComponent(key)}.json`,{mode:'same-origin'});} catch {throw Error('網路連線失敗');}
-            if (!res.ok) throw Error(res.status===404?'尚無此檔歷史檔':`歷史檔讀取失敗（HTTP ${res.status}）`);
-            let data;try {data=await res.json();} catch {throw Error('歷史檔無法解析');} return validate(data);
+            return ChartFeed.load(key);
           })().catch(e=>{cache.delete(key);throw e;}); cache.set(key,pending);
         }
         const result=await pending;if(request!==token) return;rows=result;render();
@@ -98,7 +96,7 @@
       if(active) load(E[cur].code); else {++token;clear();rows=null;code='';}
     };
     // Both openM and step ultimately call draw. Preserve its title, side panel and annotated chart.
-    root.draw=function(e) {originalDraw(e);if(active && code!==String(e.code)) load(e.code);};
+    root.draw=function(e) {const only=e.kind==='watch';modal.classList.toggle('only-history',only);if(only){$('mt').textContent=e.code+' '+e.name+'｜歷史行情';$('side').textContent='';root.setVM('history');return}originalDraw(e);if(active && code!==String(e.code)) load(e.code);};
     root.closeM=function() {if(active) root.setVM('k');originalClose();};
     $('close').onclick=root.closeM; toggle.onclick=()=>root.setVM('history'); retry.onclick=()=>load(code);
     panel.querySelector('.decade-tools').onclick=e=>{
