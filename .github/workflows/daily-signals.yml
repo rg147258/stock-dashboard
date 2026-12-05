@@ -9,11 +9,11 @@ on:
         required: false
         type: string
 permissions: {}
-concurrency:
-  group: daily-signals-publication
-  cancel-in-progress: false
 jobs:
   publish:
+    concurrency:
+      group: daily-signals-publication
+      cancel-in-progress: false
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -31,7 +31,7 @@ jobs:
         run: python3 -m pip install requests==2.34.2
       - name: 驗證規則與重跑處理
         run: |
-          python3 -m unittest discover -s daily -v
+          python3 -m unittest discover -s daily -p 'test_signals.py' -v
           node daily/test-page.cjs
       - name: 讀取獨立報告分支（首次執行建立空白分支）
         shell: bash
@@ -68,4 +68,59 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$(git ls-remote --heads origin "refs/heads/$DATA_BRANCH" | cut -f1)" ]
       - name: 資料中斷須檢查，不視為無訊號
         if: steps.scan.outcome == 'failure'
+        run: exit 1
+
+  charts:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    concurrency:
+      group: chart-history-publication
+      cancel-in-progress: false
+    env:
+      DATA_BRANCH: chart-history-data
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install requests==2.34.2
+      - run: python3 -m unittest discover -s daily -p 'test_update_charts.py' -v
+      - name: 開啟獨立 K 線分支（首次建立空分支）
+        run: |
+          state="$RUNNER_TEMP/chart-state"
+          if git ls-remote --exit-code --heads origin "refs/heads/$DATA_BRANCH"; then
+            git fetch --depth=1 origin "refs/heads/$DATA_BRANCH"
+            git worktree add --detach "$state" FETCH_HEAD
+          else
+            rc=$?; [ "$rc" -eq 2 ] || exit "$rc"
+            git worktree add --orphan -b "$DATA_BRANCH" "$state"
+          fi
+      - name: 抓取缺少的日 K；部分成功仍保存有效行情
+        env:
+          TRADE_DATE: ${{ inputs.trade_date }}
+        run: |
+          args=()
+          if [[ -n "$TRADE_DATE" ]]; then args+=(--date "$TRADE_DATE"); fi
+          rc=0
+          python3 daily/update_charts.py --out "$RUNNER_TEMP/chart-state" "${args[@]}" || rc=$?
+          case "$rc" in
+            0) ;;
+            3) [ -f "$RUNNER_TEMP/chart-state/manifest.json" ] || exit 1; echo 'CHART_PARTIAL=true' >> "$GITHUB_ENV" ;;
+            *) exit "$rc" ;;
+          esac
+      - name: 發布 K 線，讀回確認提交
+        run: |
+          cd "$RUNNER_TEMP/chart-state"
+          [ -f manifest.json ] || exit 0
+          git add -- data/ manifest.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '更新盤後歷史 K 線'
+          git push origin "HEAD:refs/heads/$DATA_BRANCH"
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote --heads origin "refs/heads/$DATA_BRANCH" | cut -f1)" ]
+      - name: 部分股票仍缺當日 K 線，需重試
+        if: env.CHART_PARTIAL == 'true'
         run: exit 1
