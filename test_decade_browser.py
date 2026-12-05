@@ -22,7 +22,10 @@ class HistoryModal(unittest.TestCase):
             browser = pw.chromium.launch(channel='chrome', executable_path=os.getenv('CHROME_PATH'), headless=True)
             page = browser.new_page(viewport={'width':1400,'height':900}); errors=[]
             page.on('pageerror', lambda e: errors.append(str(e)))
+            # Isolate modal network behaviour; preview fetches have their own browser test.
+            page.route('**/chart-feed.js',lambda route: route.fulfill(content_type='application/javascript',body=(ROOT/'chart-feed.js').read_text(encoding='utf8')+';watchPreview=()=>{};'))
             page.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); page.wait_for_selector('.card')
+            page.select_option('#theme','other')  # exercise original annotated-card navigation
             if not page.locator('#vhistory').count():
                 if (ROOT/'decade.css').exists(): page.add_style_tag(path=str(ROOT/'decade.css'))
                 page.add_script_tag(path=str(ROOT/'decade.js'))

@@ -10,3 +10,5 @@
 #decade-plot:empty { display:none; }
 #decade-panel small { display:block; color:#aebbd0; margin:.45rem 0; }
 @media(max-width:700px){ #decade-panel { flex:none; } #decade-plot { height:52vh; min-height:240px; } }
+
+.only-history #vk,.only-history #vtv,.only-history #tvlink,.only-history #side{display:none}

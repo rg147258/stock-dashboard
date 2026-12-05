@@ -25,8 +25,10 @@ class History(unittest.TestCase):
     def test_real_artifacts_cover_watchlist_and_manifest_matches(self):
         import json, pathlib, re
         home = pathlib.Path(__file__).parent
-        codes = set(re.findall(r'"code"\s*:\s*"([0-9]{4})"',(home.parent/'index.html').read_text('utf8')))
-        self.assertEqual(len(codes),108)
+        html = (home.parent/'index.html').read_text('utf8')
+        entries, _ = json.JSONDecoder().raw_decode(html, re.search(r'(?m)^const\s+E\s*=\s*',html).end())
+        wearables = json.loads((home.parent/'daily'/'wearables.json').read_text('utf8'))
+        codes = {entry['code'] for entry in entries + wearables}
         self.assertEqual({p.stem for p in (home/'data').glob('*.json')}, codes)
         m = json.loads((home/'manifest.json').read_text('utf8'))
         self.assertEqual(set(m['stocks']), codes)
@@ -37,6 +39,18 @@ class History(unittest.TestCase):
             self.assertEqual([meta['first'],meta['last'],meta['count']], [dates[0],dates[-1],len(rows)])
             self.assertTrue(m['start'] <= dates[0] <= dates[-1] <= m['asOf'])
             self.assertTrue(all(0 < l <= min(o,c) <= max(o,c) <= h and type(v) is int and v >= 0 for _,o,h,l,c,v in rows))
+
+    def test_esb_identity_and_first_trade(self):
+        import json, pathlib
+        home = pathlib.Path(__file__).parent
+        meta = json.loads((home/'manifest.json').read_text('utf8'))['stocks']['4980']
+        self.assertEqual(meta['isin'], 'TW0004980008')
+        self.assertEqual(meta['market'], '興櫃')
+        # TPEx reports 30.03 as *previous average*, not the opening trade.
+        day = '2026-12-04'
+        if meta['first'] <= day <= meta['last']:
+            rows = json.loads((home/'data/4980.json').read_text('utf8'))
+            self.assertIn([day, 30.1, 31, 29.5, 30.1, 17741], [r for r in rows if r[0] == day])
 
     def test_listing_and_gap_evidence(self):
         import json, pathlib
