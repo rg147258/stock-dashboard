@@ -41,10 +41,11 @@ def watchlist(path):
     if not start: raise ValueError('無法辨識歷史頁名單')
     entries, _ = json.JSONDecoder().raw_decode(html, start.end())
     result = {}
+    entries += json.loads((ROOT/'daily'/'wearables.json').read_text(encoding='utf8'))
     for row in entries:
         code, name = row['code'], row['name']
         if not re.fullmatch(r'[0-9]{4}', code) or not name: raise ValueError('名單格式不符')
-        symbol = code + {'上市':'.TW', '上櫃':'.TWO'}[row['mkt']]
+        symbol = code + {'上市':'.TW', '上櫃':'.TWO', '興櫃':'.ESB'}[row['mkt']]
         if result.setdefault(symbol, name) != name: raise ValueError('同代號名稱不一致')
     if not result: raise ValueError('名單為空')
     return dict(sorted(result.items()))
@@ -242,6 +243,7 @@ def collect(day,out,cache=None):
     def check(symbol):
         try:
             market=symbol.split('.')[1]
+            if market=='ESB': return symbol,None,'興櫃議價交易，另列觀察，不套用上市櫃收盤訊號'
             if market in failures: return symbol,None,'官方市場行情未取得：'+failures[market]
             if symbol not in closes: raise ValueError('官方當日無有效收盤成交')
             raw=chart(symbol); history=bars(raw,symbol)
