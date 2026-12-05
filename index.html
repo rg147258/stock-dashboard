@@ -3653,7 +3653,7 @@ footer{margin-top:20px;font-size:12px;color:#8a93a6;line-height:1.7}
 <h1>葛蘭碧①②｜收盤觀察名單</h1>
 <nav aria-label="研究工具"><a style="color:#8ab4ff" href="daily/index.html">每日收盤訊號 →</a>　<a style="color:#8ab4ff" href="strategy.html">策略與回測證據 →</a></nav>
 <p class="sub"><b>歷史快照｜2026-11-27（台北）</b>。這不是即時行情。圖表、均線與收盤乖離使用未還原價；原始篩選依還原價，不能直接用圖上的穿越認定訊號成立。紅漲綠跌。</p>
-<div class="filters" id="filters"></div>
+<div class="sortbar"><label>① 產業 <select id="industry" disabled><option value="">全部產業</option></select></label>　<label>② 主題 <select id="theme" disabled><option value="">全部主題</option><option value="wearables">AI 穿戴與供應鏈</option><option value="other">尚未指定主題</option></select></label>　<button id="resetCategories" disabled>清除分類</button> <span role="status" id="categoryStatus">載入名單中…</span></div><div class="filters" id="filters"></div>
 <div class="sortbar">排序：<select id="sort"><option value="code">股票代號</option><option value="dist">距歷史估值 近→遠（非當日門檻）</option><option value="bias">乖離 高→低</option><option value="biasA">乖離 低→高</option><option value="vr">當日量／前20日均量 高→低</option><option value="score">評分 高→低</option><option value="conf">條件分數 高→低</option><option value="confA">條件分數 低→高</option></select>　<label><input type="checkbox" id="wv"> 只看第3波（初升／進行中）</label>
 　<span style="color:#ff4d4f">▌</span>已成立　<span style="color:#2f8cff">▌</span>潛在（尚未觸發）</div>
 <div class="grid" id="grid"></div>
@@ -3736,6 +3736,6 @@ document.getElementById('dh').onclick=()=>drMode(DR.mode=='h'?null:'h');document
 document.addEventListener('keydown',ev=>{if(ev.key=='Escape'&&DR.mode){drMode(null);ev.stopImmediatePropagation()}},true);
 document.getElementById('vk').onclick=()=>setVM('k');document.getElementById('vtv').onclick=()=>setVM('tv');document.getElementById('close').onclick=closeM;document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
 document.addEventListener('keydown',e=>{if(document.getElementById('modal').style.display!='block')return;if(e.key=='Escape')closeM();if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
-</script><script src="cards.js"></script><script>
-const h=location.hash.slice(1);if(TABS.find(t=>t[0]==h))tab=h;tabs();grid();
+</script><script src="categories.js"></script><script src="cards.js"></script><script>
+const h=location.hash.slice(1);if(TABS.find(t=>t[0]==h))tab=h;initCategories();
 </script><script src="decade.js"></script><script>DecadeChart.init();</script></body></html>
