@@ -40,7 +40,7 @@ class HistoryModal(unittest.TestCase):
                 if failure[0]=='missing': return route.fulfill(status=404,body='')
                 route.fulfill(json=data[code])
             page.route('**/history/data/*.json', history)
-            page.locator('.card').first.click(); self.assertEqual(calls,[])
+            page.locator('.card').first.click();expect(page.locator('#decade-legend')).to_contain_text('收');page.click('#vk')
             page.evaluate('drAdd({t:"h",p:E[cur].close})'); saved=page.evaluate('localStorage.getItem(drKey(E[cur].code))')
             original=page.evaluate_handle('LWc'); page.click('#vhistory')
             status=page.locator('#decade-status'); legend=page.locator('#decade-legend')
@@ -56,7 +56,7 @@ class HistoryModal(unittest.TestCase):
             self.assertEqual(calls,[codes[0]]);page.click('#next');expect(status).to_contain_text(codes[1]);expect(legend).to_contain_text('收');self.assertEqual(calls,codes[:2]);
             failure[0]='missing';page.click('#next');expect(status).to_contain_text('歷史檔');expect(legend).to_have_text('');failure[0]='network';page.click('#decade-retry');expect(status).to_contain_text('網路');failure[0]=None;page.click('#decade-retry');expect(legend).to_contain_text('收');
             page.click('#prev');page.click('#prev');expect(status).to_contain_text(codes[0]);page.click('#vk');expect(page.locator('#big')).to_be_visible();expect(page.locator('#drbar')).to_be_visible();self.assertEqual(page.evaluate('localStorage.getItem(drKey(E[cur].code))'),saved)
-            page.click('#vhistory');page.keyboard.press('Escape');expect(page.locator('#modal')).to_be_hidden();page.locator('.card').nth(3).click();expect(page.locator('#big')).to_be_visible();self.assertNotIn(codes[3],calls)
+            page.click('#vhistory');page.keyboard.press('Escape');expect(page.locator('#modal')).to_be_hidden();page.locator('.card').nth(3).click();expect(page.locator('#decade-panel')).to_be_visible();expect(legend).to_contain_text('收');self.assertIn(codes[3],calls)
             page.route('https://s3.tradingview.com/tv.js',lambda r:r.fulfill(content_type='text/javascript',body='window.TradingView={widget:function(opts){window.widgetSymbol=opts.symbol}}'))
             page.click('#vtv');expect(page.locator('#tv')).to_be_visible();page.wait_for_function('window.widgetSymbol?.endsWith(E[cur].code)');page.click('#vk')
             page.unroute('**/history/data/*.json');page.click('#close')
