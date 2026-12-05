@@ -42,7 +42,7 @@
     toggle.id='vhistory'; toggle.type='button'; toggle.textContent='歷史 K 線';
     toggle.setAttribute('aria-controls','decade-panel'); toggle.setAttribute('aria-pressed','false'); $('vtv').before(toggle);
     panel.id='decade-panel'; panel.hidden=true; panel.setAttribute('aria-label','歷史 K 線');
-    panel.innerHTML=`<div class="decade-tools"><span>期間</span><button data-years="1">1 年</button><button data-years="5">5 年</button><button data-years="10">10 年</button>
+    panel.innerHTML=`<div class="decade-tools"><span>顯示範圍</span><button data-years="1">1 年</button><button data-years="2">2 年</button><button data-years="5">5 年</button><button data-years="10">10 年</button>
       <span>週期</span><button data-unit="day">日</button><button data-unit="week">週</button><button data-unit="month">月</button>
       <button data-zoom="in" aria-label="放大圖表">＋</button><button data-zoom="out" aria-label="縮小圖表">－</button><button data-zoom="reset">重設視窗</button></div>
       <p id="decade-status" role="status"></p><button id="decade-retry" hidden>重新載入</button>
@@ -50,14 +50,15 @@
       <small id="decade-visible"></small><small>拖曳平移，滾輪或雙指縮放。週／月只彙總區間內有資料的交易日，首尾可能不是完整週／月。此圖不套用標註或畫線。資料：FinMind TaiwanStockPrice（未還原價，新臺幣／股）。</small>`;
     $('side').before(panel);
     const status=$('decade-status'), legend=$('decade-legend'), plot=$('decade-plot'), retry=$('decade-retry');
-    const cache=new Map(); let active=false, code='', years=10, unit='day', token=0, rows=null, chart=null;
+    const cache=new Map(); let active=false, code='', years=2, unit='day', token=0, rows=null, chart=null;
     const labels={day:'日',week:'週',month:'月'}, up='#ff6266', down='#30c891';
     function clear() { if (chart) {chart.remove(); chart=null;} legend.textContent=''; $('decade-visible').textContent=''; }
+    let resetView=()=>{};
     function render() {
       panel.querySelectorAll('[data-years],[data-unit]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.unit===unit || +b.dataset.years===years)));
       if (!rows) return;
-      clear(); const {bars,short}=series(rows,years,unit), first=bars[0], last=bars[bars.length-1];
-      status.textContent=`${code}｜實際 ${first.time} 至 ${last.end}｜${bars.length} 根${labels[unit]} K · ${ChartFeed.source.get(code)||""}` + (short?`｜可用歷史不足 ${years} 年`:'');
+      clear(); const {bars,short}=series(rows,10,unit), first=bars[0], last=bars[bars.length-1];
+      status.textContent=`${code}｜實際 ${first.time} 至 ${last.end}｜${bars.length} 根${labels[unit]} K · ${ChartFeed.source.get(code)||""}` + (short?`｜可用歷史不足 10 年`:'');
       chart=LightweightCharts.createChart(plot,{autoSize:true,localization:{locale:'zh-TW'},layout:{background:{color:'#111722'},textColor:'#d9e2ef'},
         grid:{vertLines:{color:'#202938'},horzLines:{color:'#202938'}},crosshair:{mode:0},rightPriceScale:{scaleMargins:{top:.08,bottom:.26}},
         timeScale:{minBarSpacing:.05,fixLeftEdge:true,fixRightEdge:true},handleScroll:true,handleScale:true});
@@ -72,7 +73,7 @@
         if(!r)return;const a=bars[Math.max(0,Math.floor(r.from))],z=bars[Math.min(bars.length-1,Math.ceil(r.to))];
         if(a&&z) $('decade-visible').textContent=`視窗：${a.time} 至 ${z.end}`;
       });
-      chart.subscribeCrosshairMove(p=>show(lookup.get(p.time)||last));show(last);chart.timeScale().fitContent();
+      chart.subscribeCrosshairMove(p=>show(lookup.get(p.time)||last));show(last);resetView=()=>{const cutoff=new Date(last.end);cutoff.setUTCFullYear(cutoff.getUTCFullYear()-years);const i=bars.findIndex(b=>b.end>=iso(cutoff));chart.timeScale().setVisibleLogicalRange({from:Math.max(0,i)-.5,to:bars.length-.5})};const readyChart=chart;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(chart===readyChart)resetView()}));
     }
     async function load(next) {
       const request=++token; code=String(next); rows=null; clear(); retry.hidden=true; render();
@@ -89,6 +90,7 @@
         const result=await pending;if(request!==token) return;rows=result;render();
       } catch(e) { if(request!==token)return;clear();rows=null;status.textContent=`${code}｜${e.message}`;retry.hidden=false; }
     }
+    const originalOpen=root.openM;root.openM=function(i){const fresh=modal.style.display!=='block';if(fresh){years=2;unit='day'}originalOpen(i);if(fresh&&!active)root.setVM('history')};
     const originalMode=root.setVM, originalDraw=root.draw, originalClose=root.closeM;
     root.setVM=function(m) {
       active=m==='history'; panel.hidden=!active; toggle.classList.toggle('on',active); toggle.setAttribute('aria-pressed',String(active));
@@ -103,7 +105,7 @@
       const b=e.target.closest('button');if(!b)return;
       if(b.dataset.years || b.dataset.unit){years=Number(b.dataset.years)||years;unit=b.dataset.unit||unit;render();return;}
       if(!chart)return; const scale=chart.timeScale(), r=scale.getVisibleLogicalRange();
-      if(b.dataset.zoom==='reset'){scale.fitContent();return;} if(!r)return;
+      if(b.dataset.zoom==='reset'){resetView();return;} if(!r)return;
       const center=(r.from+r.to)/2, half=Math.max(2,(r.to-r.from)*(b.dataset.zoom==='in'?.32:.8));
       scale.setVisibleLogicalRange({from:center-half,to:center+half});
     };
