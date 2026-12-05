@@ -11,7 +11,7 @@ import signals
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from history.refresh import parse, retrieve, window
+from history.refresh import parse, retrieve, window, emerging_bars
 
 
 def load(path):
@@ -38,7 +38,7 @@ def checked(path, meta):
     return rows
 
 
-def validated_batch(code, records, since, target):
+def validated_batch(code, records, since, target, emerging=None):
     seen = set(); omitted = {}; good = []
     for record in records:
         stamp = record['date']
@@ -46,6 +46,11 @@ def validated_batch(code, records, since, target):
                 or record['stock_id'] != code or stamp in seen):
             raise ValueError('source identity/date mismatch or duplicate')
         seen.add(stamp)
+        if emerging is not None:
+            bar=emerging.get(stamp)
+            if not bar or not record['Trading_Volume'] or bar[1:] != [record[k] for k in ('max','min','close','Trading_Volume')]:
+                omitted[stamp]='no independently matched emerging-market bar'; continue
+            record=dict(record,open=bar[0])
         try:
             good.extend(parse(code, [record], since, target))
         except ValueError:
@@ -81,7 +86,7 @@ def update(out, seed, codes, day, fetch=retrieve, closed=is_closed):
         if not older and not market_closed and meta['last'] < target:
             since = max(start, (date.fromisoformat(meta['last']) + timedelta(days=1)).isoformat())
             try:
-                fresh, omitted = validated_batch(code, fetch(code, since, target), since, target)
+                fresh, omitted = validated_batch(code, fetch(code, since, target), since, target, emerging_bars(code,since,target) if meta.get("market")=="興櫃" else None)
                 meta.setdefault('omitted', {}).update(omitted)
                 for bar in fresh: meta['omitted'].pop(bar[0], None)
                 if fresh:
