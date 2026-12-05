@@ -1,10 +1,10 @@
 # Taiwan stock daily history
 
-`data/<code>.json` contains ascending `[YYYY-MM-DD, open, high, low, close, volume]` rows. The date is the **FinMind source trade date** in Taiwan, price is in TWD (as reported, not dividend-adjusted), and volume is shares, not lots. No bars are copied from the dashboard or generated for holidays, suspensions, or before data begins.
+`data/<code>.json` contains ascending `[YYYY-MM-DD, open, high, low, close, volume]` rows. The date is the **Taiwan trade date**, price is in TWD (as reported, not dividend-adjusted), and volume is shares, not lots. No bars are copied from the dashboard or generated for holidays, suspensions, or before data begins.
 
 `manifest.json` identifies the requested inclusive window (`start` to `asOf`), latest actual observation (`latest`), and actual `first`, `last`, and `count` for every code. Source: [FinMind TaiwanStockPrice](https://api.finmindtrade.com/api/v4/data) (`dataset`, `data_id`, `start_date`, `end_date`). For listed/OTC symbols, price fields are `open`, `max`, `min`, `close`; volume is `Trading_Volume`. Prices and volume are kept as returned, without rounding or split adjustments by this tool.
 
-For current emerging-market stocks, FinMind’s `open` can be the **previous session’s average price**, even when it falls inside today’s high–low range. The refresh instead requests [Cnyes daily bars](https://ws.api.cnyes.com/ws/api/v1/charting/history) using the emerging venue (`TWG:<code>:STOCK`). It uses the reported open only when the same date’s high, low, close and positive share volume agree exactly with FinMind; otherwise the date is recorded in `omitted`. For [4980 佐臻](https://www.cnyes.com/twstock/4980), the 2026-12-04 open was 30.10, not the 30.03 previous average shown by [TPEx](https://www.tpex.org.tw/openapi/v1/tpex_esb_latest_statistics). The first corroborated bar in this snapshot is 2019-03-18. Earlier unmatched dates are not synthesized.
+For current emerging-market stocks, FinMind’s `open` can be the **previous session’s average price**, even when it falls inside today’s high–low range. The refresh instead requests [Cnyes daily bars](https://ws.api.cnyes.com/ws/api/v1/charting/history) using the emerging venue (`TWG:<code>:STOCK`). It uses the reported open only when the same date’s high, low, close and positive share volume agree exactly with FinMind; otherwise the date is recorded in `omitted`. For [4980 佐臻](https://www.cnyes.com/twstock/4980), the 2026-12-04 open was 30.10, not the 30.03 previous average shown by [TPEx](https://www.tpex.org.tw/openapi/v1/tpex_esb_latest_statistics). The original FinMind/Cnyes-only snapshot started on 2019-03-18. The [full-window audit](audit/README.md) subsequently verified earlier trades, including 2016-12-06.
 
 ## Coverage and gaps
 
@@ -22,3 +22,14 @@ python -B -m unittest discover -s history -v
 ```
 
 The history is keyed by the stock codes in the union of the dashboard’s `const E` watchlist and `daily/wearables.json`. Each run requests a 14-calendar-day overlap before each last observation and replaces that tail, pruning rows older than ten calendar years from today in Taipei. The latest date is whatever the source returns on or before today; run after the market closes for end-of-day updates. Use `python -B history/refresh.py --full` to include older corrections. All downloads and the register check must succeed before publishing; files are individually replaced using temporary files, with the manifest written last. Do not run concurrent local writers. Tests are offline and cross-check row validity, daily order, membership, metadata, and recorded gaps against every stored file.
+
+## Historical backfill (separate from rolling refresh)
+
+See [the 124-stock audit and limitations](audit/README.md). To rebuild for the inclusive window already in `manifest.json` (not the current system date):
+
+```sh
+python -B history/backfill.py --cache ../wearable-backfill-cache
+python -B -m unittest discover -s history -v
+```
+
+Use a new cache directory for live re-fetching. The cache is keyed by the precise source URL; `audit/queries.json` gives the SHA-256 of each raw response. Do not run a refresh or another audit concurrently. Previously recovered rows are revalidated against the original baseline on audit replay; a disagreement aborts publication rather than silently overwriting a verified row. `refresh.py` retains audited bars inside its rolling window, including on `--full`. Its manifest reference is dated: rerun the separate audit to bring the gap report up to date. The historical audit is not a review of every *existing* opening value in earlier emerging-market portions of subsequently listed stocks.

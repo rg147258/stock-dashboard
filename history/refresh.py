@@ -101,6 +101,15 @@ def emerging_bars(code, start, end):
     return bars
 
 
+def retain_verified(rows, evidence, start, end):
+    by_day = {row[0]: row for row in rows}
+    for day, item in evidence.items():
+        if start <= day <= end:
+            if item['bar'][0] != day: raise ValueError('backfill date mismatch')
+            by_day[day] = item['bar']
+    return [by_day[d] for d in sorted(by_day)]
+
+
 def build(end, full=False, fetch=retrieve):
     html = (HOME.parent/'index.html').read_text('utf8')
     entries,_ = json.JSONDecoder().raw_decode(html,re.search(r'(?m)^const\s+E\s*=\s*',html).end())
@@ -111,6 +120,8 @@ def build(end, full=False, fetch=retrieve):
     prev = json.loads(path.read_text('utf8'))['stocks'] if path.exists() and not full else {}
     start,_ = window(end,[])
     endstr = end.isoformat()
+    archive = HOME/'audit'/'additions.json'
+    verified = json.loads(archive.read_text('utf8')) if archive.exists() else {}
     listed = listings(codes)
     def one(code):
         target = HOME/'data'/f'{code}.json'
@@ -138,12 +149,17 @@ def build(end, full=False, fetch=retrieve):
                 omitted[r['date']] = 'invalid price range' if min(o,h,l,c)>0 else 'no complete OHLC'
             else: good.append(r)
         rows = merge(old,parse(code,good,cutoff,endstr),start,cutoff)
+        rows = retain_verified(rows, verified.get(code,{}), start, endstr)
+        omitted = {d:v for d,v in omitted.items() if d not in verified.get(code,{})}
         if not rows or (old and rows[-1][0] < old[-1][0]): raise ValueError(f'{code}: no usable or regressing coverage')
         if esb and not good: raise ValueError(f'{code}: no verified emerging-market bars')
         return code,rows,dict(name=codes[code],first=rows[0][0],last=rows[-1][0],count=len(rows),omitted=omitted)
     with ThreadPoolExecutor(5) as pool: result = sorted(pool.map(one,codes))
     sessions = sorted({row[0] for _,rows,_ in result for row in rows})
     manifest = dict(listingSources=LISTING_URLS,source='FinMind TaiwanStockPrice',url=URL,asOf=endstr,start=start,latest=sessions[-1],stocks={})
+    if path.exists():
+        audit = json.loads(path.read_text('utf8')).get('backfillAudit')
+        if audit: manifest['backfillAudit'] = audit  # dated snapshot, not today's coverage
     def save(file,obj):
         tmp = file.with_suffix('.tmp'); tmp.write_text(json.dumps(obj,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n',encoding='utf8'); tmp.replace(file)
     (HOME/'data').mkdir(exist_ok=True)
@@ -151,6 +167,7 @@ def build(end, full=False, fetch=retrieve):
         days = {r[0] for r in rows}
         meta['missingWithinCoverage'] = [d for d in sessions if meta['first'] < d < meta['last'] and d not in days]
         meta.update(listed[code])
+        if verified: meta['backfillAdded'] = sum(d in days for d in verified.get(code,{}))
         if listed[code]['market'] == '興櫃':
             meta.update(openSource='Cnyes daily OHLCV', openSourceUrl=CNYES, symbol=f'TWG:{code}:STOCK')
         manifest['stocks'][code] = meta
