@@ -3736,6 +3736,6 @@ document.getElementById('dh').onclick=()=>drMode(DR.mode=='h'?null:'h');document
 document.addEventListener('keydown',ev=>{if(ev.key=='Escape'&&DR.mode){drMode(null);ev.stopImmediatePropagation()}},true);
 document.getElementById('vk').onclick=()=>setVM('k');document.getElementById('vtv').onclick=()=>setVM('tv');document.getElementById('close').onclick=closeM;document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
 document.addEventListener('keydown',e=>{if(document.getElementById('modal').style.display!='block')return;if(e.key=='Escape')closeM();if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
-</script><script src="chart-feed.js"></script><script src="categories.js"></script><script src="cards.js"></script><script>
+</script><script src="chart-feed.js"></script><script src="wearable-analysis.js"></script><script src="categories.js"></script><script src="cards.js"></script><script>
 const h=location.hash.slice(1);if(TABS.find(t=>t[0]==h))tab=h;initCategories();
 </script><script src="decade.js"></script><script>DecadeChart.init();</script></body></html>
